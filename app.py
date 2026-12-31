@@ -1,37 +1,36 @@
 import streamlit as st
-import plotly.express as px
-import statsbombpy as sb
-from statsbombpy import sb
 import pandas as pd
+import numpy as np
+import plotly.express as px
+from statsbombpy import sb
 
-competitions = sb.competitions()
+st.set_page_config(page_title="Football Analytics Platform", page_icon="⚽", layout="wide")
+st.title("⚽ Football Analytics & Scouting Platform")
+st.write("Explore football competitions, teams, players, and match statistics using StatsBomb Open Data. Purely done for practice purposes")
 
-st.title("Soccer Analytics Platform")
+#Retrieves the competition, match, and match events data
+@st.cache_data(show_spinner=False)
+def load_competitions():
+    return sb.competitions()
 
-#Competition selectbox
-st.sidebar.subheader("Competitions")
-competiton_names = competitions["competition_name"].unique()
-selected_competition = st.sidebar.selectbox("Select Competition", options=competiton_names)
+@st.cache_data(show_spinner=False)
+def load_matches(competition_id, season_id):
+    return sb.matches(competition_id=competition_id, season_id=season_id)
 
-#Season selectbox
-available_seasons = competitions[competitions["competition_name"] == selected_competition]["season_name"].unique()
-st.sidebar.subheader("Seasons")
-selected_season = st.sidebar.selectbox("Select Season", options=available_seasons)
+@st.cache_data (show_spinner=False)
+def load_match_events(match_ids):
+    events = []
 
-#Selected Country
-selected_country = competitions.loc[competitions["competition_name"] == selected_competition,"country_name"].iloc[0]
+    for match_id in match_ids:
+        try:
+            events.append(sb.events(match_id=match_id))
+        except Exception:
+            pass
 
-#Selected Gender
-selected_gender = competitions.loc[competitions["competition_name"] == selected_competition,"competition_gender"].iloc[0]
+    return pd.concat(events, ignore_index=True) if events else pd.DataFrame()
 
-Overview,League_Statistics,Player_Statistics,Team_Statistics,Individual_Statistics= st.tabs(["Overview","League Statistics","Player Statistics","Team Statistics","Individual Statistics"])
-
-#Overview Page
-with Overview:
-    col1,col2= st.columns(2)
-    col1.metric("Competition" ,selected_competition)
-    col2.metric("Season" ,selected_season)
-
-    col3,col4 = st.columns(2)
-    col3.metric("Country/Continent", selected_country)
-    col4.metric("Gender", selected_gender)
+#Ensures the shots_statsbomb_xg is numeric to avoid any possible errors when using math operations
+def prepare_events(events):
+    events = events.copy()
+    events["shot_statsbomb_xg"] = pd.to_numeric(events["shot_statsbomb_xg"], errors="coerce")
+    return events
