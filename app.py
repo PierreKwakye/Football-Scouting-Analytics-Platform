@@ -34,3 +34,51 @@ def prepare_events(events):
     events = events.copy()
     events["shot_statsbomb_xg"] = pd.to_numeric(events["shot_statsbomb_xg"], errors="coerce")
     return events
+
+#Gets shots, passing, and defensive stats
+def get_shot_stats(data):
+    shots = data[data["type"] == "Shot"]
+    total = len(shots)
+    goals = (shots["shot_outcome"] == "Goal").sum()
+    on_target = shots["shot_outcome"].isin(["Goal", "Saved", "Saved to Post"]).sum()
+
+    return {
+        "Shots": total,
+        "Goals": goals,
+        "xG": round(shots["shot_statsbomb_xg"].sum(), 2),
+        "Shots on Target": on_target,
+        "Conversion Rate": round(goals / total * 100, 2) if total else 0
+    }
+
+def get_passing_stats(data):
+    passes = data[data["type"] == "Pass"]
+    total = len(passes)
+    completed = passes["pass_outcome"].isna().sum()
+    key_passes = passes["pass_shot_assist"].fillna(False).astype(bool).sum()
+
+    return {
+        "Passes": total,
+        "Completed Passes": completed,
+        "Pass Completion %": round(completed / total * 100, 2) if total else 0,
+        "Key Passes": key_passes
+    }
+
+def get_defensive_stats(data):
+    types = ["Interception", "Pressure", "Clearance", "Duel", "Block"]
+    defensive = data[data["type"].isin(types)]
+
+    return {
+        "Defensive Actions": len(defensive),
+        "Interceptions": (data["type"] == "Interception").sum(),
+        "Pressures": (data["type"] == "Pressure").sum(),
+        "Clearances": (data["type"] == "Clearance").sum(),
+        "Duels": (data["type"] == "Duel").sum()
+    }
+
+def get_player_stats(data):
+    return {
+        **get_shot_stats(data),
+        **get_passing_stats(data),
+        **get_defensive_stats(data),
+        "Assists": data["pass_goal_assist"].fillna(False).astype(bool).sum()
+    }
